@@ -57,6 +57,7 @@ internal static class Program {
         public bool atBottom { get; set; }
         public string snippets { get; set; }
         public int dwellSec { get; set; }
+        public bool isInitial { get; set; }
         public long startedAtMs { get; set; }
         public long updatedAtMs { get; set; }
         [ScriptIgnore] public Rect Rect;
@@ -167,6 +168,7 @@ internal static class Program {
                     return 0;
                 }
                 var m = panes[0];
+                m.isInitial = true;
                 var s = panes.Count > 1 && panes[panes.Count - 1].view < 99.5 ? panes[panes.Count - 1] : null;
                 snap = new Snapshot {
                     updatedAtMs = nowMs,
@@ -233,24 +235,30 @@ internal static class Program {
                     EmitInject(json, "[小绫同频] 仍停留在上次阅读位置（" + FormatShortPos(mainPane, sidePane) + "）。未问不报数；回复最末尾请加 📡。");
                     return 0;
                 }
-                string msg = BuildLiveMessage(mainPane, recentStops, sidePane, false);
+                string msg = BuildLiveMessage(mainPane, recentStops, sidePane, true);
                 Note("injected sig=" + sig + " snap=" + usedSnap + " ms=" + sw.ElapsedMilliseconds);
                 EmitInject(json, msg);
                 return 0;
             }
 
-            // Case 3: Truly at bottom (and no recent pre-send scroll)
-            if (prev != null && prev.mode == "active") {
+            // Case 3: At bottom (still capture visible bottom snippets so long latest replies remain readable!)
+            {
+                bool justReturned = prev != null && prev.mode == "active";
+                string sig = BuildSig(mainPane, sidePane);
+                bool unchanged = !justReturned && prev != null && prev.mode == "bottom" && prev.sig == sig && (nowSec - prev.at) < 300;
                 SaveJson(json, statePath, new SyncState {
-                    mode = "bottom", sig = "bottom",
-                    reportedStopAt = prev.reportedStopAt,
+                    mode = "bottom", sig = sig,
+                    reportedStopAt = prev != null ? prev.reportedStopAt : 0,
                     at = nowSec
                 });
-                Note("returned_bottom snap=" + usedSnap + " ms=" + sw.ElapsedMilliseconds);
-                EmitInject(json, "[小绫同频] 对话区已回到底部（此前停在上方阅读）。未问不报数；回复最末尾请加 📡。");
-            } else {
-                Note("at_bottom_beacon pos=" + mainPane.pos.ToString("F1", CultureInfo.InvariantCulture) + " snap=" + usedSnap + " ms=" + sw.ElapsedMilliseconds);
-                EmitInject(json, "[小绫同频] 在线（底部待机）。回复最末尾请加 📡，未问不报数。");
+                if (unchanged) {
+                    Note("at_bottom_same sig=" + sig + " snap=" + usedSnap + " ms=" + sw.ElapsedMilliseconds);
+                    EmitInject(json, "[小绫同频] 在线（仍停在底部同一画面）。回复最末尾请加 📡，未问不报数。");
+                } else {
+                    string msg = BuildLiveMessage(mainPane, recentStops, sidePane, true);
+                    Note((justReturned ? "returned_bottom_live" : "at_bottom_live") + " snap=" + usedSnap + " ms=" + sw.ElapsedMilliseconds);
+                    EmitInject(json, msg);
+                }
             }
             return 0;
         } catch (Exception ex) {
@@ -317,6 +325,7 @@ internal static class Program {
 
                         bool moved = activeStop == null || Math.Abs(mainPane.pos - activeStop.pos) >= 2.0 || mainPane.atBottom != activeStop.atBottom;
                         if (moved) {
+                            bool isFirst = activeStop == null;
                             // Commit previous non-bottom position as a stop if user stayed >= 1.2s (or it had snippets)
                             if (activeStop != null && !activeStop.atBottom && (nowMs - activeStop.startedAtMs) >= 1200) {
                                 int sec = (int)Math.Max(1, (nowMs - activeStop.startedAtMs) / 1000);
@@ -342,10 +351,11 @@ internal static class Program {
 
                             mainPane.startedAtMs = nowMs;
                             mainPane.dwellSec = 0;
-                            mainPane.snippets = !mainPane.atBottom ? ExtractSnippetsForPane(fg, mainPane.Rect, sw) : "";
+                            mainPane.isInitial = isFirst;
+                            mainPane.snippets = ExtractSnippetsForPane(fg, mainPane.Rect, sw);
                             activeStop = mainPane;
                         } else {
-                            // Still at same position: preserve start time & cached snippets
+                            // Still at same position: preserve start time & refresh snippets if viewport text updated
                             activeStop.pos = mainPane.pos;
                             activeStop.view = mainPane.view;
                             activeStop.totalScreens = mainPane.totalScreens;
@@ -353,9 +363,9 @@ internal static class Program {
                             activeStop.distBottom = mainPane.distBottom;
                             activeStop.updatedAtMs = nowMs;
                             activeStop.dwellSec = (int)Math.Max(0, (nowMs - activeStop.startedAtMs) / 1000);
-                            // Refresh snippets once after 1.5s if initially empty
-                            if (!activeStop.atBottom && string.IsNullOrEmpty(activeStop.snippets) && activeStop.dwellSec >= 1) {
-                                activeStop.snippets = ExtractSnippetsForPane(fg, mainPane.Rect, sw);
+                            if (activeStop.atBottom || string.IsNullOrEmpty(activeStop.snippets)) {
+                                string fresh = ExtractSnippetsForPane(fg, mainPane.Rect, sw);
+                                if (!string.IsNullOrEmpty(fresh)) activeStop.snippets = fresh;
                             }
                             mainPane = activeStop;
                         }
@@ -644,7 +654,11 @@ internal static class Program {
 
     static string FormatPaneLine(PaneInfo p) {
         string dist = p.atBottom ? "已近底部" : string.Format(CultureInfo.InvariantCulture, "距底约{0:F1}屏", p.distBottom);
-        string dwell = p.dwellSec >= 2 ? string.Format(CultureInfo.InvariantCulture, "，停≥{0}秒", p.dwellSec) : "";
+        string dwell = p.isInitial
+            ? (p.dwellSec >= 2
+                ? string.Format(CultureInfo.InvariantCulture, "，已观测停≥{0}秒（未测得起读时刻，可能已停读较久）", p.dwellSec)
+                : "，未测得起读时刻（可能已在此阅读较久）")
+            : (p.dwellSec >= 2 ? string.Format(CultureInfo.InvariantCulture, "，停≥{0}秒", p.dwellSec) : "");
         string core = string.Format(CultureInfo.InvariantCulture,
             "{0}：位置{1:F1}%（约第{2:F1}/{3:F1}屏，{4}{5}）",
             p.label, p.pos, p.currentScreen, p.totalScreens, dist, dwell);
@@ -662,7 +676,18 @@ internal static class Program {
     static string BuildSig(PaneInfo mainPane, PaneInfo sidePane) {
         int m = mainPane.atBottom ? 100 : ((int)Math.Round(mainPane.pos / 2.0) * 2);
         int s = sidePane == null ? -1 : ((int)Math.Round(sidePane.pos / 2.0) * 2);
-        return m + ":" + s;
+        string mSnip = mainPane.atBottom && !string.IsNullOrEmpty(mainPane.snippets)
+            ? StableHash(mainPane.snippets)
+            : "";
+        return m + ":" + s + ":" + mSnip;
+    }
+
+    static string StableHash(string text) {
+        unchecked {
+            uint h = 2166136261;
+            foreach (char c in text) { h ^= c; h *= 16777619; }
+            return h.ToString("X8", CultureInfo.InvariantCulture);
+        }
     }
 
     static string CleanText(string s) {
