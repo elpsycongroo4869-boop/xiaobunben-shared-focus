@@ -151,12 +151,19 @@ internal sealed partial class TunnelWindow {
                 if(File.Exists(cand)&&!cand.EndsWith(@"WindowsApps\python.exe",StringComparison.OrdinalIgnoreCase))return cand;
             }catch{}
         }
-        string localPy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Python");
-        if(Directory.Exists(localPy)){
-            foreach(string sub in Directory.GetDirectories(localPy,"Python3*")){
-                string cand=Path.Combine(sub,"python.exe");
-                if(File.Exists(cand))return cand;
-            }
+        string[] roots = new[] {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Python"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Python"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
+        };
+        foreach(string rootDir in roots){
+            if(string.IsNullOrEmpty(rootDir)||!Directory.Exists(rootDir))continue;
+            try{
+                foreach(string sub in Directory.GetDirectories(rootDir,"Python3*")){
+                    string cand=Path.Combine(sub,"python.exe");
+                    if(File.Exists(cand))return cand;
+                }
+            }catch{}
         }
         return null;
     }
@@ -241,8 +248,11 @@ internal sealed partial class TunnelWindow {
         if(wrapper==null)return;
         try{
             if(wrapper.WaitForExit(1000)){
-                string health=Path.Combine(Here,"health-"+wrapper.Id+".url");
-                if(File.Exists(health))File.Delete(health);
+                string runDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LabMem","SharedFocus055","run");
+                foreach(string baseDir in new[]{runDir,Here}){
+                    string health=Path.Combine(baseDir,"health-"+wrapper.Id+".url");
+                    if(File.Exists(health))File.Delete(health);
+                }
             }
         }catch{}
         finally{wrapper.Dispose();}

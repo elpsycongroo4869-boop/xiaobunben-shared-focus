@@ -21,6 +21,7 @@
 
 ### 2. 我在用网页版 ChatGPT（Chrome / Edge · Windows）
 - 👉 **[点击下载：小笨笨同频 · ChatGPT 网页版压缩包（V0.55）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-chatgpt-v0.55.zip)**
+- **适用门槛提醒**：本版本面向**已具备 OpenAI Tunnel 凭据（Tunnel ID + Runtime Key）与官方 `tunnel-client.exe` 权限**的用户；仅使用普通网页版 ChatGPT 且无 Tunnel 条件的新手，请优先体验零配置的 Antigravity 版或 Codex 试用版。
 - **怎么用**：解压后先双击 `check-env.cmd` 一键体检（首次需自备 Python/Node、OpenAI `tunnel-client.exe` 及个人 Tunnel 凭据），再按指南配对绑定。
 - 保姆级一步步教程：[chatgpt/README.md](./chatgpt/README.md)
 

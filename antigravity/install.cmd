@@ -2,12 +2,19 @@
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
-echo [1/3] 正在编译 xiaoling-sync.exe ...
-call build.cmd
+echo [1/3] 正在准备 xiaoling-sync.exe ...
+call build.cmd >nul 2>&1
 if errorlevel 1 (
-  echo [失败] 编译失败，请确认本机为 Windows 10/11 且包含 .NET Framework 4.x。
-  pause
-  exit /b 1
+  if exist "xiaoling-sync.exe" (
+    echo [提示] 本机跳过现场编译，直接使用包内预编译版 xiaoling-sync.exe。
+  ) else (
+    call build.cmd
+    echo [失败] 编译失败，请确认本机为 Windows 10/11 且包含 .NET Framework 4.x。
+    pause
+    exit /b 1
+  )
+) else (
+  echo [OK] 已使用本机 .NET 编译器编译最新 xiaoling-sync.exe。
 )
 
 set "HOOK_DIR=%USERPROFILE%\.gemini\config\hooks\xiaoling-sync"
@@ -41,4 +48,5 @@ if errorlevel 1 (
 )
 echo.
 echo 现在回到 Antigravity 随便发一条消息即可自动激活（如未生效请新开对话或重启 Antigravity）。
+echo 注意：如使用其他界面版本且未生效，请参考 hooks 根目录说明核对 hooks.json 所在位置。
 pause

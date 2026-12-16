@@ -37,11 +37,11 @@ internal static class Tests {
         sample.View=Double.NaN;Check(Program.Format(sample)==null,"invalid shape produces neither context nor icon");
         sample=Sample(Stopwatch.GetTimestamp());sample.Position=70;sample.View=5;
         text=Program.Format(sample);
-        Check(text.Contains("距底约 5.7 屏")&&text.Contains("📶")&&text.Contains("不要沿用历史"),
+        Check(text.Contains("距底约 5.7 屏")&&text.Contains("📡")&&text.Contains("不要沿用历史"),
             "70% position and 5% viewport: 5.7 screens, fresh-turn badge only");
         sample.Position=100;
         text=Program.Format(sample);
-        Check(text.Contains("已到底部（距底 0 屏）")&&text.Contains("📶"),"exact bottom is zero");
+        Check(text.Contains("已到底部（距底 0 屏）")&&text.Contains("📡"),"exact bottom is zero");
         sample.Position=99.999;sample.View=0.001;
         text=Program.Format(sample);
         var envelope=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(text);

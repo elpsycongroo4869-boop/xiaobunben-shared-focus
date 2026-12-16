@@ -8,6 +8,9 @@ for /f "delims=" %%I in ('where python 2^>nul') do call :pickpy "%%I"
 if not defined py if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "py=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not defined py if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "py=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
 if not defined py if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" set "py=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+if not defined py if exist "%ProgramFiles%\Python312\python.exe" set "py=%ProgramFiles%\Python312\python.exe"
+if not defined py if exist "%ProgramFiles%\Python311\python.exe" set "py=%ProgramFiles%\Python311\python.exe"
+if not defined py if exist "%ProgramFiles%\Python313\python.exe" set "py=%ProgramFiles%\Python313\python.exe"
 if not defined py (
   echo [Error] Python 3 not found in PATH. Please install Python 3.10+ and try again.
   exit /b 1

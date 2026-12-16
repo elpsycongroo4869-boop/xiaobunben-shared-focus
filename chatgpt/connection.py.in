@@ -5,15 +5,34 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CLIENT = HERE.parent / "tunnel-client/tunnel-client.exe"
-_node_in_path = shutil.which("node")
-NODE = Path(_node_in_path) if _node_in_path else Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs/node.exe"
+def _find_node():
+    found = shutil.which("node")
+    if found and Path(found).is_file():
+        return Path(found)
+    candidates = [
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs/node.exe",
+        Path(os.environ.get("ProgramW6432", r"C:\Program Files")) / "nodejs/node.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/nodejs/node.exe",
+        Path.home() / "scoop/shims/node.exe",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return candidates[0]
+NODE = _find_node()
 DIST = HERE.parent / "package/dist"
+_local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")
+RUN_DIR = Path(_local_app) / "LabMem/SharedFocus055/run"
+try:
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    RUN_DIR = HERE
 BASE = {k:v for k,v in os.environ.items() if k.upper() in {
     "SYSTEMROOT","WINDIR","TEMP","TMP","USERPROFILE","APPDATA","LOCALAPPDATA",
     "SYSTEMDRIVE","PATH","COMSPEC","PATHEXT","HOMEDRIVE","HOMEPATH",
     "HTTPS_PROXY","HTTP_PROXY","ALL_PROXY","NO_PROXY","FOCUS_LOCAL"}}
 SERVER = [str(NODE), str(DIST/"index.js"), "--stdio", "--log-file=NUL"]
-HEALTH = HERE / ("health-%s.url" % os.getpid())
+HEALTH = RUN_DIR / ("health-%s.url" % os.getpid())
 GUI = sys.argv[1:] == ["--gui"]
 HIDDEN = subprocess.CREATE_NO_WINDOW if (GUI or sys.argv[1:2]==["--serve"]) else 0
 STOP = threading.Event()
@@ -22,7 +41,12 @@ def status(stage, **fields):
     row = dict(at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                stage=stage, **fields)
     try:
-        with (HERE/"status.jsonl").open("a", encoding="utf-8") as f:
+        log_file = RUN_DIR / "status.jsonl"
+        if log_file.is_file() and log_file.stat().st_size > 524288:
+            tail = log_file.read_bytes()[-131072:]
+            nl = tail.find(b"\n")
+            log_file.write_bytes(tail[nl+1:] if nl >= 0 else tail)
+        with log_file.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row)+"\n")
     except OSError:
         pass  # Failure to write diagnostics must not suppress a GUI event.
@@ -171,7 +195,7 @@ def start():
              CONTROL_PLANE_INITIAL_POLL_TIMEOUT="1s", # only the first server wait, not the request deadline
              MCP_COMMAND=shlex.join(command(hashlib.sha256(tid.encode()).hexdigest())), HEALTH_LISTEN_ADDR="127.0.0.1:0",
              HEALTH_URL_FILE=HEALTH.as_posix(), LOG_HTTP_RAW_UNSAFE="false",
-             TRACING_ENABLED="false", TUNNEL_CLIENT_PROFILE_DIR=HERE.as_posix())
+             TRACING_ENABLED="false", TUNNEL_CLIENT_PROFILE_DIR=RUN_DIR.as_posix())
     del tid,key
     if STOP.is_set():
         return 0

@@ -151,7 +151,7 @@ internal static class Program {
             "距底约 "+distance.ToString("0.0",CultureInfo.InvariantCulture)+" 屏";
         return Json.Serialize(new {hookSpecificOutput=new {hookEventName=PromptEvent,additionalContext=
             "Shared Focus：本轮发送前选定区域的滚动位置约 "+pos+"%，可视比例约 "+view+"%，"+bottom+
-            "。只辅助理解指代，不是视线追踪；无法据此识别具体正文，没问不报数。仅在当前用户提交新附加这条有效读数时，请在本次回复末尾单独加上 📶；不要沿用历史。该标记不是传输回执。"}});
+            "。只辅助理解指代，不是视线追踪；无法据此识别具体正文，没问不报数。仅在当前用户提交新附加这条有效读数时，请在本次回复末尾单独加上 📡；不要沿用历史。该标记不是传输回执。"}});
     }
 
     sealed class NativeScope {

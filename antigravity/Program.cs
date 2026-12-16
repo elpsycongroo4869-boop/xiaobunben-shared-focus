@@ -45,6 +45,7 @@ internal static class Program {
 
     const uint CREATE_NO_WINDOW = 0x08000000;
     const uint DETACHED_PROCESS = 0x00000008;
+    const uint CREATE_BREAKAWAY_FROM_JOB = 0x01000000;
     const string WatcherMutex = @"Local\LabMem.XiaoLingSync.WatcherV2";
 
     sealed class PaneInfo {
@@ -92,8 +93,10 @@ internal static class Program {
     sealed class Line { public double Cy, RelY; public List<Frag> Frags = new List<Frag>(); public string Text; }
 
     static readonly Regex NoiseLine = new Regex(
-        @"^(?:刚刚|\d+\s*(?:秒|分钟|小时|天)前|\d{1,2}:\d{2}|[0-9.\-%+\s]+|已更改\s*\d+\s*个文件.*|智能体正在工作.*|您说|思考过程.*|查看全部.*)$",
-        RegexOptions.Compiled);
+        @"^(?:刚刚|\d+\s*(?:秒|分钟|小时|天)前|\d{1,2}:\d{2}|[0-9.\-%+\s]+|已更改\s*\d+\s*个文件.*|智能体正在工作.*|您说|思考过程.*|查看全部.*|" +
+        @"Just now|\d+\s*(?:sec|secs|second|seconds|min|mins|minute|minutes|hr|hrs|hour|hours|day|days)\s+ago|" +
+        @"Edited\s+\d+\s+files?.*|Agent is working.*|You said|Thought for.*|Thinking.*|View all.*)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -288,9 +291,16 @@ internal static class Program {
             var si = new STARTUPINFO { cb = Marshal.SizeOf(typeof(STARTUPINFO)) };
             PROCESS_INFORMATION pi;
             // CRITICAL: inheritHandles = false prevents child from holding parent's stdout pipe open!
-            if (CreateProcessW(self, cmd, IntPtr.Zero, IntPtr.Zero, false,
-                CREATE_NO_WINDOW | DETACHED_PROCESS, IntPtr.Zero,
-                Path.GetDirectoryName(self), ref si, out pi)) {
+            // Try CREATE_BREAKAWAY_FROM_JOB first so Antigravity hook cleanup doesn't kill the watcher; fallback without it.
+            bool started = CreateProcessW(self, cmd, IntPtr.Zero, IntPtr.Zero, false,
+                CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB, IntPtr.Zero,
+                Path.GetDirectoryName(self), ref si, out pi);
+            if (!started) {
+                started = CreateProcessW(self, cmd, IntPtr.Zero, IntPtr.Zero, false,
+                    CREATE_NO_WINDOW | DETACHED_PROCESS, IntPtr.Zero,
+                    Path.GetDirectoryName(self), ref si, out pi);
+            }
+            if (started) {
                 CloseHandle(pi.hThread);
                 CloseHandle(pi.hProcess);
             }
@@ -727,7 +737,8 @@ internal static class Program {
                 if (!prevSpace && sb.Length > 0) sb.Append(' ');
                 prevSpace = true;
             } else {
-                sb.Append(c == '"' ? '\'' : c);
+                char safe = c == '"' ? '\'' : (c == '[' || c == '「') ? '（' : (c == ']' || c == '」') ? '）' : c;
+                sb.Append(safe);
                 prevSpace = false;
             }
         }
@@ -775,7 +786,8 @@ internal static class Program {
 
     static void Note(string msg) {
         try {
-            string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "last-run.txt");
+            Directory.CreateDirectory(DataDir);
+            string logPath = Path.Combine(DataDir, "last-run.txt");
             File.WriteAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | " + msg, new UTF8Encoding(false));
         } catch { }
     }

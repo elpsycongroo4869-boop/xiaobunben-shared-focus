@@ -18,9 +18,23 @@ const proof=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fresh=()=>String(randomInt(10000000,100000000));
 let pin=fresh(),blocked=0,failures=0,next=1;
 const cards=[],revoked=new Set();
+const MAX_CARDS=80, MAX_REVOKED=200;
+function trimCards(){
+  while(cards.length>=MAX_CARDS){
+    let idx=cards.findIndex(c=>!c.ready());
+    if(idx<0)break;
+    const dropped=cards.splice(idx,1)[0];
+    dropped.remove();
+  }
+  while(revoked.size>MAX_REVOKED){
+    const oldest=revoked.values().next().value;
+    revoked.delete(oldest);
+  }
+}
 function save(){
   if(!file)return false;
   try{
+    trimCards();
     const entries=cards.filter(c=>c.remember).map(c=>({id:c.id,slot:c.slot,device:c.device}));
     mkdirSync(dir,{recursive:true});
     writeFileSync(file+'.tmp',JSON.stringify({next,entries,revoked:[...revoked]}),{mode:0o600});
@@ -76,6 +90,7 @@ export async function pull({session,pair,seen,receipt}){
   }
   notice='';
   const remember=receipt!=='temporary';
+  trimCards();
   const c=createCard(id,next++,remember?device:null,remember,false);
   cards.push(c);if(remember)save();
   return c.read(seen,receipt);
