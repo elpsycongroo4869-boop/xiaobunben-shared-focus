@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "shared-focus-codex.exe",
+            "commandWindows": "C:\\SharedFocus\\shared-focus-codex.exe",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}
