@@ -1,0 +1,188 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="color-scheme" content="light dark"><title>小笨笨同频</title>
+<style>
+body{font:14px/1.6 system-ui,sans-serif;margin:12px 16px;color:light-dark(#202124,#e8eaed)}
+header,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+strong{font-size:15px}#slot{margin-left:auto;font-variant-numeric:tabular-nums;color:light-dark(#465369,#b9c5d6)}
+svg{width:25px;color:light-dark(#174ea6,#a8c7fa)}
+#result{margin:8px 0 2px;color:light-dark(#4a5565,#c4ccd8)}
+input,button{font:inherit;color:inherit;border:1px solid light-dark(#76869b,#9ca8b8);padding:6px 12px;border-radius:8px;background:transparent}
+form[hidden]{display:none}input{width:10em;letter-spacing:1px;min-width:0}button{background:light-dark(#1b57b2,#a8c7fa);color:light-dark(white,#112847);cursor:pointer;border-color:transparent}
+button:hover{filter:brightness(1.10)} input:focus-visible,button:focus-visible{outline:2px solid light-dark(#174ea6,#a8c7fa);outline-offset:2px} form{margin-top:12px}
+</style><body>
+<header><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.4"><path d="M3 11v5m5-10v14m5-17v20m5-17v14m5-10v5"/></svg><strong>小笨笨同频</strong><span id="slot">正在连接</span></header>
+<div id="result" role="status">正在恢复这张卡片…</div>
+<form hidden><input type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="粘贴 8 位配对码" aria-label="配对码"><button>配对</button></form>
+<script type="module">
+import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
+const app=new App({name:"Shared Focus",version:"0.55.0"},{});
+const form=document.querySelector("form"),field=document.querySelector("input");
+const display=t=>document.querySelector('#result').textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const slot=t=>document.querySelector('#slot').textContent=t;
+let meta=null,connected=false,active=null,suspended=false,live=false,uncertain=false,chain=Promise.resolve();
+const current=c=>c===active&&!suspended;
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+// The host-provided identifier is not a secret. Its proof also requires this browser's key.
+async function identity(id,account){
+  if(!id||!crypto.subtle)throw Error();
+  const open=indexedDB.open('shared-focus-device',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('keys');
+  const get=req=>new Promise((yes,no)=>{req.onsuccess=()=>yes(req.result);req.onerror=()=>no(Error())});
+  const db=await get(open);
+  try{
+    const fresh=await crypto.subtle.generateKey({name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const tx=db.transaction('keys','readwrite'),store=tx.objectStore('keys');
+    const k=await new Promise((yes,no)=>{
+      let val;
+      const r=store.get('device');
+      r.onsuccess=()=>{val=r.result||fresh;if(!r.result)store.put(val,'device')};
+      tx.oncomplete=()=>yes(val);tx.onabort=()=>no(Error());
+    });
+    const sign=async label=>hex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(label)));
+    const token=await sign('focus-v1/'+id);
+    return account ? token+'.'+await sign('focus-v2/browser/'+account) : token;
+  }finally{db.close()}
+}
+// Serialize host writes across remounts. Old requests cannot ack or publish into the next card.
+function update(c,v){
+  chain=chain.catch(()=>{}).then(async()=>{
+    if(!current(c))return;
+    if(v&&typeof v.text!=='string')throw Error();
+    if(v)uncertain=true;
+    const content=v?[{type:'text',text:v.text}]:[];
+    const result=await app.updateModelContext({content},{timeout:12000});
+    if(v&&result?._meta?.['openai/modelContext']===null)throw Error();
+    live=!!v;uncertain=false;
+  });
+  return chain;
+}
+function invalidate(){
+  const old=active;active=null;
+  if(old){clearTimeout(old.watch);clearTimeout(old.identityTimer);old.resume?.();old.abort.abort()}
+  field.value='';form.hidden=true;
+  chain=chain.catch(()=>{}).then(async()=>{
+    if(live||uncertain){
+      await app.updateModelContext({content:[]},{timeout:12000});
+      live=uncertain=false;
+    }
+  }).catch(()=>{});
+  return chain;
+}
+function pause(c,ms){
+  return new Promise(resolve=>{
+    c.resume=()=>{clearTimeout(t);c.resume=null;resolve()};
+    const t=setTimeout(c.resume,ms);
+  });
+}
+function wake(){
+  const c=active;
+  if(!c||suspended)return;
+  if(c.resume)c.resume();
+  else if(!c.busy&&c.saved&&!form.hidden&&!field.value)run(c);
+}
+let room;
+try{room=new BroadcastChannel('focus-v3-ready');room.onmessage=wake}catch{}
+window.addEventListener('online',wake);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+function temporary(c){
+  if(!current(c)||c.session||c.busy)return;
+  slot('仅本次配对');form.hidden=false;
+  display('未能恢复浏览器凭据，仍在等待。需要临时使用时可粘贴配对码，关闭卡片后可能需要重新配对。');
+}
+async function openCard(reuse){
+  if(!connected||suspended)return;
+  invalidate();
+  const c=active={busy:false,saved:false,session:null,abort:new AbortController()};
+  slot('正在连接');display('正在恢复这张卡片…');
+  if(reuse?.session){c.session=reuse.session;c.saved=reuse.saved;run(c);return}
+  c.identityTimer=setTimeout(()=>temporary(c),5000);
+  if(!meta)return;
+  try{
+    const session=await identity(meta.id,meta.account);
+    if(!current(c)||c.session)return;
+    clearTimeout(c.identityTimer);
+    c.session=session;c.saved=true;run(c);
+  }catch{temporary(c)}
+}
+async function run(c,pair){
+  if(!current(c)||c.busy||!c.session)return;
+  c.busy=true;form.hidden=true;
+  let failures=0,seen=-1,receipt='',boot='';
+  try{
+    while(current(c)){
+      try{
+        const args={session:c.session,pair,seen,brief:true,receipt:pair&&!c.saved?'temporary':receipt};
+        const r=await app.callServerTool({name:'debug-refresh',arguments:args},
+          {timeout:24000,resetTimeoutOnProgress:false,signal:c.abort.signal});
+        if(!current(c))return;
+        const d=r._meta?.p03;
+        if(!d||r.isError)throw Error();
+        if(d.denied){
+          clearTimeout(c.watch);
+          if(live||uncertain)await update(c,null);
+          if(!current(c))return;
+          form.hidden=d.reason==='device';
+          slot('等待配对');
+          display(d.reason==='device'?'设备身份不一致。请回到原浏览器或在电脑端移除该配对后重新授权。':
+            d.retry?'尝试次数过多。请等 '+Math.ceil(d.retry/1000)+' 秒再复制新码。':
+            d.reason==='revoked'?'这张卡片的授权已移除。需要时可重新配对。':
+            pair?'配对码不匹配或已使用。请在电脑端重新复制。':
+            '在电脑端点「添加对话」复制配对码，粘贴到下方。'+(c.saved?'此浏览器将被记住。':'仅本次有效。'));
+          return;
+        }
+        if(!Number.isSafeInteger(d.seq)||!Number.isSafeInteger(d.slot)||!d.boot)throw Error();
+        if(boot!==d.boot){boot=d.boot;seen=-1}
+        if(d.seq<seen)throw Error();
+        clearTimeout(c.watch);
+        c.watch=setTimeout(()=>{if(current(c)){openCard(c);display('正在恢复连接，旧读数已请求清除。')}},65000);
+        slot('对话 '+String(d.slot).padStart(2,'0'));
+        if(pair&&room)room.postMessage('ready');pair=undefined;
+        if('current' in d){
+          try{
+            if(d.current||live||uncertain||seen<0)await update(c,d.current);
+            if(!current(c))return;
+            seen=d.seq;receipt=boot+':ok';
+          }catch{seen=d.seq;receipt=boot+':error';throw Error()}
+        }
+        display((live?'阅读位置已提交 · 请以电脑端状态为准':'已配对。首次绑定请指向聊天区按 Ctrl + Alt + F9，选择本编号。')+
+          (c.saved&&d.persistent?'':' · 仅本次连接'));
+        failures=0;await wait(350);
+      }catch{
+        if(!current(c))return;
+        failures++;
+        if(!receipt.endsWith(':error')){seen=-1;receipt=''}
+        display(receipt.endsWith(':error')?'提交未获确认，正在重试。':failures>=3?'未能联系电脑，正在重试。请确认同频已打开。':'连接中断，正在重试…');
+        await pause(c,Math.min(30000,1000*2**Math.max(0,Math.min(failures-1,5))));
+      }
+    }
+  }finally{c.busy=false}
+}
+form.onsubmit=e=>{
+  e.preventDefault();const c=active;
+  if(!current(c)||!c||!/^\d{8}$/.test(field.value)||c.busy)return;
+  if(!c.session)c.session=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const code=field.value;field.value='';display('正在配对…');run(c,code);
+};
+field.addEventListener('input',()=>{if(/^\d{8}$/.test(field.value))form.requestSubmit()});
+function metadata(m){
+  if(!m?.focusCard)return;
+  if(meta?.id===m.focusCard&&meta.account===m.focusAccount)return;
+  meta={id:m.focusCard,account:m.focusAccount};
+  if(connected)openCard();
+}
+app.ontoolresult=r=>metadata(r?._meta);
+app.onteardown=async()=>{suspended=true;room?.close();await invalidate();return {}};
+window.addEventListener('pagehide',()=>{suspended=true;invalidate()});
+window.addEventListener('pageshow',()=>{if(suspended){suspended=false;openCard()}});
+(async()=>{
+  for(let n=0;;n++){
+    try{await app.connect(undefined,{timeout:12000});break}
+    catch{display('等待宿主连接');await wait(Math.min(30000,1500*(n+1)))}
+  }
+  const caps=app.getHostCapabilities();
+  if(!caps?.serverTools||!caps?.updateModelContext?.text)return display('宿主未提供必要能力');
+  if(!meta)metadata(window.openai?.toolResponseMetadata);
+  connected=true;openCard();
+})();
+</script></body></html>

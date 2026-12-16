@@ -1,0 +1,8 @@
+{
+  "vendor/base-server.js": "c619f583541890055b4be41c6cd9a3d5d78cfd5684c917220ea5a94768e7056e",
+  "vendor/app-with-deps.js": "d24b6ae50dbc989539db8287e217f41f0833f2b0a81ac4c6dbde444715ef5cd0",
+  "vendor/SDK-LICENSE": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a",
+  "runtime/package/dist/index.js": "30203365c685c34de3268be8989aa68953022782c4719d1804233a6bf92cb40e",
+  "runtime/package/package.json": "f27b75be93233c9990372555756a60a9c25e7a23006fc4665270337d738d35c7",
+  "runtime/P03-Tunnel/WindowsNative.cs": "e8b6808b5c0c96a6be97c735b0b0c80c7215a9a43c1df157cb5c8d483122a0a5"
+}

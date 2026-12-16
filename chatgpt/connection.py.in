@@ -1,0 +1,242 @@
+"""Secrets arrive from the GUI pipe only. Never log them or pass them as arguments."""
+import http.client
+import datetime, getpass, hashlib, json, os, re, secrets, shlex, shutil, subprocess, sys, time, threading
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CLIENT = HERE.parent / "tunnel-client/tunnel-client.exe"
+_node_in_path = shutil.which("node")
+NODE = Path(_node_in_path) if _node_in_path else Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs/node.exe"
+DIST = HERE.parent / "package/dist"
+BASE = {k:v for k,v in os.environ.items() if k.upper() in {
+    "SYSTEMROOT","WINDIR","TEMP","TMP","USERPROFILE","APPDATA","LOCALAPPDATA",
+    "SYSTEMDRIVE","PATH","COMSPEC","PATHEXT","HOMEDRIVE","HOMEPATH",
+    "HTTPS_PROXY","HTTP_PROXY","ALL_PROXY","NO_PROXY","FOCUS_LOCAL"}}
+SERVER = [str(NODE), str(DIST/"index.js"), "--stdio", "--log-file=NUL"]
+HEALTH = HERE / ("health-%s.url" % os.getpid())
+GUI = sys.argv[1:] == ["--gui"]
+HIDDEN = subprocess.CREATE_NO_WINDOW if (GUI or sys.argv[1:2]==["--serve"]) else 0
+STOP = threading.Event()
+
+def status(stage, **fields):
+    row = dict(at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+               stage=stage, **fields)
+    try:
+        with (HERE/"status.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row)+"\n")
+    except OSError:
+        pass  # Failure to write diagnostics must not suppress a GUI event.
+    if GUI:
+        print(stage+"|"+fields.get("reason",""), flush=True)
+    else:
+        print(stage, fields, flush=True)
+
+def watch_gui():
+    # A stop byte or the pipe closing is enough. Never accept commands here.
+    try:
+        os.read(sys.stdin.fileno(), 1)
+    finally:
+        STOP.set()
+
+def observe():
+    """v0.0.20 documented snapshot. A prior successful poll alone is not current health."""
+    try:
+        match=re.fullmatch(r"http://127\.0\.0\.1:(\d{1,5})/?",HEALTH.read_text().strip())
+        if not match or not 0<int(match[1])<=65535:
+            return "unknown","local_health"
+        conn=http.client.HTTPConnection("127.0.0.1",int(match[1]),timeout=2)
+        try:
+            conn.request("GET","/health?details=true")
+            response=conn.getresponse()
+            if response.status!=200:
+                return "unknown","local_health"
+            snapshot=json.loads(response.read(65537))
+        finally:
+            conn.close()
+        if snapshot["schema_version"]!=1 or snapshot["live"] is not True:
+            return "unknown","local_health"
+        plane=snapshot["components"]["control-plane"]
+        details=plane["details"]
+        if details["consecutive_failures"]>0:
+            code=details.get("http_status")
+            if code in (401,403):
+                return "denied",f"HTTP {code}"
+            # The daemon owns backoff and Retry-After, including while initially offline.
+            return "retry","network_error"
+        if snapshot["ready"] is True and plane["status"]=="ok" and details.get("last_success"):
+            return "ready",""
+        return "unknown","waiting_for_poll"
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,http.client.HTTPException):
+        return "unknown","local_health"
+
+def monitor(proc):
+    status("waiting_for_first_poll")
+    started=time.monotonic()
+    unresponsive=None
+    seen=False
+    previous=None
+    while not STOP.is_set() and proc.poll() is None:
+        state,reason=observe()
+        if STOP.is_set() or proc.poll() is not None:
+            break
+        if state=="denied":
+            status("auth_denied",reason=reason)
+            return 3
+        now=time.monotonic()
+        if state=="unknown":
+            if unresponsive is None:
+                unresponsive=now
+            if now-unresponsive>=90:
+                status("temporary_failure",reason=reason)
+                return 3
+        else:
+            unresponsive=None
+        if state=="ready":
+            if previous!="ready":
+                status("health_restored" if seen else "ready_and_polled")
+            seen=True
+            previous="ready"
+        elif previous!="offline" and (seen or state=="retry" or now-started>=10):
+            status("health_unconfirmed",reason=reason)
+            previous="offline"
+        STOP.wait(10 if state=="ready" else 1 if previous is None else 4)
+    if not STOP.is_set():
+        status("client_exited",exit_code=proc.poll(),reason="client_exit")
+        return 3
+    return 0
+
+def verify():
+    for path, digest in [
+        (HERE.parent.parent/"fixture.mjs","@FIXTURE@"),
+        (HERE.parent.parent/"reading.mjs","@READING@"),
+        (CLIENT, "92812D43CBBF030F2BEE30D9AD1BEF26884DCF12D2CCAEFC60C40FA8122501DB"),
+        (DIST/"index.js","@INDEX@"),
+        (DIST/"server.js","@SERVER@"),
+        (DIST/"mcp-app.html","@HTML@")]:
+        if hashlib.sha256(path.read_bytes()).hexdigest().upper() != digest:
+            raise ValueError("file changed")
+    if not NODE.is_file():
+        raise FileNotFoundError("node")
+
+def command(scope=None):
+    return [Path(sys.executable).as_posix(), "-I", "-B", Path(__file__).as_posix(), "--serve"] + ([scope] if scope else [])
+
+def check_local():
+    batch = [
+        dict(id=1, method="initialize", params=dict(protocolVersion="2025-11-25",
+             capabilities={}, clientInfo=dict(name="p03-local",version="0.1"))),
+        dict(method="notifications/initialized"),
+        dict(id=2,method="tools/list",params={}), dict(id=3,method="resources/list",params={})]
+    req = "".join(json.dumps(dict(msg,jsonrpc="2.0"))+"\n" for msg in batch)
+    p = subprocess.run(command(), cwd=HERE, env=dict(BASE,FOCUS_CHECK="1"), input=req.encode(), capture_output=True,
+                       check=True, timeout=12, creationflags=HIDDEN)
+    results = {v["id"]:v["result"] for v in map(json.loads,p.stdout.splitlines())}
+    if (results[1]["serverInfo"]["name"] != "Debug MCP App Server" or
+        sorted(t["name"] for t in results[2]["tools"]) != ["debug-log","debug-refresh","debug-tool"] or
+        "ui://debug-tool/focus-v3.html" not in {item["uri"] for item in results[3]["resources"]}):
+        raise ValueError()
+    status("local_stdio_verified", tools=3, ui_resource=True)
+
+def start():
+    if not GUI:
+        BASE.setdefault("FOCUS_LOCAL",secrets.token_hex(32))
+    if not re.fullmatch("[0-9a-f]{64}",BASE.get("FOCUS_LOCAL","")):
+        status("error",reason="local_auth")
+        return 2
+    if GUI:
+        # Block until the launcher has assigned this process to its private job.
+        tid=sys.stdin.buffer.readline(128).decode("utf-8").strip()
+        key=sys.stdin.buffer.readline(4096).decode("utf-8").strip()
+        if not tid or not key:
+            return 2
+        threading.Thread(target=watch_gui,daemon=True).start()
+        status("checking_local")
+    verify()
+    check_local()
+    if sys.argv[1:]==["--check"]:
+        return 0
+    if not GUI:
+        if sys.argv[1:] or not sys.stdin.isatty() or not sys.stdout.isatty():
+            return 2
+        print("请使用专用的 OpenAI Tunnel ID 与运行密钥（非 Admin Key）。输入均不回显，回车提交，Ctrl+C 取消。")
+        tid=getpass.getpass("测试 Tunnel ID > ").strip()
+        key=getpass.getpass("运行密钥（非 Admin Key）> ").strip()
+    if not re.fullmatch(r"tunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}",tid):
+        status("invalid_tunnel_id_format")
+        return 2
+    if not key or key.startswith("sk-admin") or any(c.isspace() for c in key):
+        status("invalid_runtime_key_input")
+        return 2
+    env=dict(BASE, CONTROL_PLANE_TUNNEL_ID=tid, CONTROL_PLANE_API_KEY=key,
+             CONTROL_PLANE_INITIAL_POLL_TIMEOUT="1s", # only the first server wait, not the request deadline
+             MCP_COMMAND=shlex.join(command(hashlib.sha256(tid.encode()).hexdigest())), HEALTH_LISTEN_ADDR="127.0.0.1:0",
+             HEALTH_URL_FILE=HEALTH.as_posix(), LOG_HTTP_RAW_UNSAFE="false",
+             TRACING_ENABLED="false", TUNNEL_CLIENT_PROFILE_DIR=HERE.as_posix())
+    del tid,key
+    if STOP.is_set():
+        return 0
+    status("doctor_running")
+    test=subprocess.run([CLIENT,"doctor","--json"],env=env,cwd=HERE,timeout=30,
+                        capture_output=True,stdin=subprocess.DEVNULL,creationflags=HIDDEN)
+    # Never pass through the raw report. Doctor may include identifying details.
+    checks={c["id"]:c["status"] for c in json.loads(test.stdout or b"{}").get("checks",[])
+            if re.fullmatch(r"[a-z_]{1,48}",c.get("id",""))}
+    resolved=checks.get("control_plane_api_key")=="PASS"
+    if test.returncode or not resolved:
+        bad=[name for name,result in checks.items() if result=="FAIL"]
+        reason=", ".join(bad) or "control_plane_api_key not confirmed"
+        if b"log level requires" in test.stdout:
+            reason="config_validation: log level requires log format"
+        elif b"control plane API key is malformed" in test.stdout:
+            reason="control_plane_api_key: malformed"
+        elif b"control plane API key is required" in test.stdout:
+            reason="control_plane_api_key: missing"
+        status("doctor_failed",exit_code=test.returncode,checks=bad,key_resolved=resolved,
+               reason=f"exit {test.returncode} / {reason}")
+        return 2
+    del test
+    status("doctor_passed",exit_code=0,key_resolved=True)
+    if STOP.is_set():
+        return 0
+    HEALTH.unlink(missing_ok=True)  # Do not reuse a health locator after PID recycling.
+    proc=subprocess.Popen([CLIENT,"run"],cwd=HERE,env=env,stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=HIDDEN)
+    env.clear()
+    try:
+        return monitor(proc)
+    finally:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=8)
+        finally:
+            try: HEALTH.unlink(missing_ok=True)
+            except OSError: pass
+        status("stopped")
+
+if __name__=="__main__":
+    if sys.argv[1:2]==["--serve"]:
+        if not re.fullmatch("[0-9a-f]{64}",BASE.get("FOCUS_LOCAL","")):
+            raise SystemExit(2)
+        if os.environ.get("FOCUS_CHECK")=="1":
+            BASE["FOCUS_CHECK"]="1"
+        if len(sys.argv)==3 and re.fullmatch("[0-9a-f]{64}",sys.argv[2]):
+            BASE["FOCUS_PROFILE"]=sys.argv[2]
+        # The original debug-server receives no control-plane environment.
+        # CREATE_NO_WINDOW otherwise discards inherited stdio on Windows.
+        raise SystemExit(subprocess.call(SERVER,stdin=sys.stdin.buffer,stdout=sys.stdout.buffer,
+            stderr=sys.stderr.buffer,env={k:v for k,v in BASE.items()
+            if not k.upper().endswith("_PROXY")},cwd=HERE,creationflags=HIDDEN))
+    try:
+        sys.exit(start())
+    except KeyboardInterrupt:
+        sys.exit(0)
+    except subprocess.TimeoutExpired:
+        status("temporary_failure",reason="timeout")
+        sys.exit(1)
+    except FileNotFoundError as exc:
+        status("error",reason="node_missing" if str(exc)=="node" else "missing_file")
+        sys.exit(1)
+    except Exception as exc:
+        status("error",kind=type(exc).__name__,reason=type(exc).__name__)
+        sys.exit(1)

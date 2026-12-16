@@ -1,0 +1,20 @@
+# Compiled binaries & build outputs
+*.exe
+*.pdb
+*.obj
+
+# ChatGPT runtime generated / live state files
+chatgpt/runtime/P03-Tunnel/p03.py
+chatgpt/runtime/P03-Tunnel/health-*.url
+chatgpt/runtime/P03-Tunnel/status.jsonl
+chatgpt/runtime/package/dist/server.js
+chatgpt/runtime/package/dist/mcp-app.html
+chatgpt/runtime/tunnel-client/tunnel-client.exe
+
+# Local hook logs / temp state
+antigravity/last-run.txt
+*.tmp
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
