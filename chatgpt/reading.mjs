@@ -119,7 +119,7 @@ export function createReading(bump){
     const text='滚动（北京时间）'+time(at)+' 位置'+pct(position)+' 长度'+pct(length)+' 距底'+bottom+bounds+
       (stable?' 停≥'+seconds(age)+'秒':' 未稳')+intent+'。'+
       (trail?(corrected?'近期位置（按追加估算）':'近期位置')+trail+'。':'')+
-      '位置非视线；信息不足不猜，未问不报数。';
+      '位置非视线；信息不足不猜，未问不报数；回复最末尾请加 📡。';
     return {position,length,at,seconds:seconds(age),recent,text};
   }
   return {sample,clear,view,active:()=>current!==null};
