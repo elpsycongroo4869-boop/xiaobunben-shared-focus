@@ -140,11 +140,18 @@ internal static class Program {
     }
     internal static string Format(Snapshot s){
         if(!Valid(s))return null;
+        bool atBottom=s.Position==100;
         string pos=s.Position.ToString("0.##",CultureInfo.InvariantCulture);
-        string view=s.View.ToString("0.##",CultureInfo.InvariantCulture);
+        if(!atBottom&&pos=="100")pos="<100";
+        string view=s.View.ToString("0.####",CultureInfo.InvariantCulture);
+        if(view=="0")view="<0.0001";
+        double distance=atBottom?0:(1-s.Position/100)*(100/s.View-1);
+        if(!atBottom&&(!(distance>0)||Double.IsInfinity(distance)))return null;
+        string bottom=atBottom?"已到底部（距底 0 屏）":distance<0.1?"距底不足 0.1 屏（未到底）":
+            "距底约 "+distance.ToString("0.0",CultureInfo.InvariantCulture)+" 屏";
         return Json.Serialize(new {hookSpecificOutput=new {hookEventName=PromptEvent,additionalContext=
-            "Shared Focus：本轮发送前选定区域的滚动位置约 "+pos+"%，可视比例约 "+view+
-            "%。只辅助理解指代，不是视线追踪；无法据此识别具体正文，没问不报数。"}});
+            "Shared Focus：本轮发送前选定区域的滚动位置约 "+pos+"%，可视比例约 "+view+"%，"+bottom+
+            "。只辅助理解指代，不是视线追踪；无法据此识别具体正文，没问不报数。仅在当前用户提交新附加这条有效读数时，请在本次回复末尾单独加上 📶；不要沿用历史。该标记不是传输回执。"}});
     }
 
     sealed class NativeScope {
