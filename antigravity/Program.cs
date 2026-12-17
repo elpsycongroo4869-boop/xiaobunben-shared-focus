@@ -432,6 +432,7 @@ internal static class Program {
             foreach (AutomationElement el in found) {
                 try {
                     if (el.Current.IsOffscreen) continue;
+                    if (el.Current.ControlType == ControlType.Document) continue;
                     Rect b = el.Current.BoundingRectangle;
                     if (Math.Abs(b.Left - targetRect.Left) < 20 && Math.Abs(b.Width - targetRect.Width) < 30 &&
                         Math.Abs(b.Top - targetRect.Top) < 20) {
@@ -539,6 +540,8 @@ internal static class Program {
             if (sw.ElapsedMilliseconds > 900) break;
             try {
                 if (el.Current.IsOffscreen) continue;
+                // Skip embedded/background browser WebView root documents (e.g. hidden tabs reporting IsOffscreen=false)
+                if (el.Current.ControlType == ControlType.Document) continue;
                 Rect b = el.Current.BoundingRectangle;
                 if (b.IsEmpty || b.Width < 280 || b.Height < 220) continue;
                 if (b.Width < 360 && (b.Left - winRect.Left) < winRect.Width * 0.22) continue;
