@@ -10,43 +10,48 @@
 
 ---
 
-## 一、直接下载（按你用的工具选择）
+## 一、怎么开始使用？（就两步，不用懂电脑）
 
-> **不用懂 Git，也不用在上面点源码！** 直接点下面对应版本的一键压缩包下载即可（也可查看 [全部版本 Releases](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases)）：
+> **你不需要知道里面的文件是干嘛的，也不用自己研究怎么点脚本。** 下载后直接丢给你正在用的 AI，让它替你装好就行！
 
-### 1. 我在用 Google Antigravity（反重力桌面端 · Windows）
-- 👉 **[点击下载：小笨笨同频 · Antigravity 版压缩包（推荐小白，零依赖）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-antigravity-v0.1.zip)**
-- **怎么用**：解压后双击里面的 `install.cmd`，1 秒自动装好（不需要自己配环境、不需要配对码）。
-- 详细图文指南：[antigravity/README.md](./antigravity/README.md)
+### 第 1 步：点下面对应链接下载压缩包并解压
+- **你在用 Google Antigravity（反重力桌面端 · Windows）**
+  👉 **[点击下载：小笨笨同频 Antigravity 版](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-antigravity-v0.1.zip)**（零配置，最省心，推荐！）
+- **你在用 网页版 ChatGPT（Chrome / Edge · Windows）**
+  👉 **[点击下载：小笨笨同频 ChatGPT 网页版（V0.55）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-chatgpt-v0.55.zip)**
+  *（注：ChatGPT 网页版需要你已具备 OpenAI Tunnel 凭据与官方客户端权限；若没有，建议优先体验上面的 Antigravity 版。）*
+- **你在用 Windows 桌面 Codex（试用版）**
+  👉 **[点击查看：Codex 试用版说明](./codex/README.md)**（目前为手动单次授权的实验版本，独立于上面两个下载包）
 
-### 2. 我在用网页版 ChatGPT（Chrome / Edge · Windows）
-- 👉 **[点击下载：小笨笨同频 · ChatGPT 网页版压缩包（V0.55）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-chatgpt-v0.55.zip)**
-- **适用门槛提醒**：本版本面向**已具备 OpenAI Tunnel 凭据（Tunnel ID + Runtime Key）与官方 `tunnel-client.exe` 权限**的用户；仅使用普通网页版 ChatGPT 且无 Tunnel 条件的新手，请优先体验零配置的 Antigravity 版或 Codex 试用版。
-- **怎么用**：解压后先双击 `check-env.cmd` 一键体检（首次需自备 Python/Node、OpenAI `tunnel-client.exe` 及个人 Tunnel 凭据），再按指南配对绑定。
-- 保姆级一步步教程：[chatgpt/README.md](./chatgpt/README.md)
+*(也可以前往 [全部版本 Releases 页面](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases) 查看历史下载)*
 
-### 3. 我在用 Windows 桌面 Codex（试用）
-- [源码、安装与验证说明](./codex/README.md)。用 Codex 自带的发送钩子传入当前读数，不用隧道，也不读取聊天正文。
-- 本版只支持手动授权的单次采样，不是反重力版那样的自动跟随。独立于现有两个发行包，实测范围见说明。
+### 第 2 步：把解压出来的文件夹，直接交给你的 AI
+1. 右键把刚下载的 `.zip` 压缩包**全部解压**到一个文件夹；
+2. 打开你平时用的 AI（比如 Antigravity、ChatGPT、Codex、Claude、Cursor 等）：
+   - 如果 AI 能直接操作你电脑，把**整个文件夹路径**发给它；
+   - 如果 AI 是网页版不能看本地文件，把文件夹里的 **`请AI帮我安装.md`** 和 **`README.md`** 一起发给它；
+3. 对它说这一句话就够了：
 
----
+> **“我不太懂电脑操作，请你看看这个文件夹里的《请AI帮我安装.md》和《README.md》，帮我检查环境并一步步替我装好、测通！”**
 
-## 二、完全不会用电脑 / 怕踩坑？直接把下载包丢给 AI！
-
-> **你不需要自己研究教程。** 两个已发行版本目录都专门写好了一份给 AI 看的 **`请AI帮我安装.md`**：
-
-1. 把上面对应的压缩包**下载并解压**到一个文件夹；
-2. 打开你正在用的 AI（Antigravity、ChatGPT、Claude、Cursor 等），把文件夹路径（或整个文件夹里的 `请AI帮我安装.md`）丢给它，直接对它说这句：
-
-> **“我不太懂电脑操作，请你先读取这个文件夹里的《请AI帮我安装.md》和《README.md》，帮我检查我的电脑环境，然后一步一步教我装好并测试！”**
-
-AI 就会自动替你检查缺少什么、一步步带你装好并教你怎么验证。
+AI 会看懂里面的一切并手把手带你完成（如果是本机 AI，它会直接帮你搞定，你只需要负责点头）。
 
 ---
 
-## 三、自动版和 Codex 试用版有什么区别？
+<details>
+<summary>如果你自己熟悉电脑操作，点这里查看手动安装入口</summary>
 
-Codex 试用版是手动指定阅读区、单次发送；下表比较已发行的两种自动同步实现。
+- **Antigravity 版手动方式**：解压后直接双击 `install.cmd`（无需自己配环境），详细说明见 [antigravity/README.md](./antigravity/README.md)。
+- **ChatGPT 网页版手动方式**：解压后先双击 `check-env.cmd` 核对缺失项，再按保姆级图文流程操作，详见 [chatgpt/README.md](./chatgpt/README.md)。
+- **Codex 试用版手动方式**：见 [codex/README.md](./codex/README.md)。
+
+</details>
+
+---
+
+## 二、各版本有什么区别？
+
+Codex 试用版是手动指定阅读区、单次发送；下表比较已发行的两种自动同步版本：
 
 | 对比项 | `antigravity/`（小笨笨同频 · 反重力版） | `chatgpt/`（小笨笨同频 · ChatGPT 网页版 · V0.55） |
 |---|---|---|
@@ -59,7 +64,7 @@ Codex 试用版是手动指定阅读区、单次发送；下表比较已发行�
 
 ---
 
-## 四、设计哲学与仓库结构
+## 三、设计哲学与仓库结构
 
 1. **帮助理解，而非假装读心**：所有注入上下文末尾都自带护栏——“仅作阅读位置参考，非视线追踪；未问不报数”，避免 AI 刻意炫耀百分比或臆测你在看哪一个字。
 2. **`📡` 实时状态验真尾标**：只要同频在线并确实收到本轮同步信号，AI 会在每次回复的**最末尾**附上一个 **`📡`** 小图标；看到 `📡`，就说明同频正开着，可以放心往上滑滚轮或开语音聊。
@@ -71,9 +76,9 @@ xiaobunben-shared-focus/
 ├── README.md                 # 本总览说明与下载入口
 ├── LICENSE                   # MIT 开源许可证（自研代码部分）
 ├── THIRD_PARTY_NOTICES.md    # 第三方组件与上游许可证声明
-├── antigravity/              # Antigravity（反重力）桌面端版本（零依赖一键安装 + 请AI帮我安装.md）
-├── chatgpt/                  # ChatGPT 网页版版本（WPF + MCP Apps + check-env.cmd + 请AI帮我安装.md）
-└── codex/                   # Windows 本地发送钩子（试用）
+├── antigravity/              # Antigravity（反重力）桌面端版本（零依赖 + 请AI帮我安装.md）
+├── chatgpt/                  # ChatGPT 网页版版本（V0.55 + 请AI帮我安装.md）
+└── codex/                    # Windows 本地发送钩子（试用）
 ```
 
 ## 开源协议
