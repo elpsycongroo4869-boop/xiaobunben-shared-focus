@@ -11,8 +11,8 @@ using System.Windows;
 
 [assembly:System.Reflection.AssemblyTitle("小笨笨同频")]
 [assembly:System.Reflection.AssemblyProduct("小笨笨同频")]
-[assembly:System.Reflection.AssemblyVersion("0.55.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("0.55.0")]
+[assembly:System.Reflection.AssemblyVersion("0.56.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.56.0")]
 
 internal static class Entry {
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -28,13 +28,13 @@ internal static class Entry {
     static void Main() {
         try{SetProcessDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){SetProcessDPIAware();}
 
-        using (var single = new Mutex(false, @"Local\LabMem.SharedFocus.P055.Gui")) {
+        using (var single = new Mutex(false, @"Local\LabMem.SharedFocus.P056.Gui")) {
             try {
                 try {
                     if (!single.WaitOne(0)) {
-                        IntPtr h=FindWindow(null,"小笨笨同频 V0.55");
+                        IntPtr h=FindWindow(null,"小笨笨同频 V0.56");
                         if(h!=IntPtr.Zero){ShowWindow(h,9);SetForegroundWindow(h);}
-                        else MessageBox.Show("同频正在运行，请先关闭旧版。","小笨笨同频 V0.55");
+                        else MessageBox.Show("同频正在运行，请先关闭旧版。","小笨笨同频 V0.56");
                         return;
                     }
                 } catch (AbandonedMutexException) { }
@@ -45,7 +45,7 @@ internal static class Entry {
                 form.Loaded+=(o,e)=>form.Start();
                 app.Run(form);
             } catch {
-                MessageBox.Show("无法打开启动器，请检查程序目录和 Windows 组件。","小笨笨同频 V0.55");
+                MessageBox.Show("无法打开启动器，请检查程序目录和 Windows 组件。","小笨笨同频 V0.56");
             }
         }
     }
@@ -78,11 +78,11 @@ internal sealed partial class TunnelWindow {
     }
     void Begin() {
         if(child!=null||stopping||shutting||closing)return;
-        foreach(string version in new[]{"P03","P04","P05","P051","P052","P053","P054"}){
+        foreach(string version in new[]{"P03","P04","P05","P051","P052","P053","P054","P055"}){
             Mutex prior;
             if(Mutex.TryOpenExisting(@"Local\LabMem.SharedFocus."+version+".Gui",out prior)){
                 prior.Dispose();
-                Invalid("旧版正在运行。请在体验结束后正常关闭旧版，再连接 V0.55。");
+                Invalid("旧版正在运行。请在体验结束后正常关闭旧版，再连接 V0.56。");
                 return;
             }
         }
@@ -248,7 +248,7 @@ internal sealed partial class TunnelWindow {
         if(wrapper==null)return;
         try{
             if(wrapper.WaitForExit(1000)){
-                string runDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LabMem","SharedFocus055","run");
+                string runDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LabMem","SharedFocus056","run");
                 foreach(string baseDir in new[]{runDir,Here}){
                     string health=Path.Combine(baseDir,"health-"+wrapper.Id+".url");
                     if(File.Exists(health))File.Delete(health);

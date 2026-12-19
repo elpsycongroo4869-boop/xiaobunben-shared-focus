@@ -37,7 +37,7 @@ internal sealed partial class TunnelWindow:Window {
         Render();
     }
     void Go(string dest){
-        ++selectVersion;picking=null;pendingDrop=null;
+        ++selectVersion;ResetScrollPick();picking=null;pendingDrop=null;
         if(dest!="Pick")candidate=null;
         if(dest!="Confirm")yes=null;
         if(page=="Settings"&&dest!="Settings")key.Clear();
@@ -62,7 +62,7 @@ internal sealed partial class TunnelWindow:Window {
             element.BeginAnimation(OpacityProperty,new DoubleAnimation(.92,1,TimeSpan.FromMilliseconds(115)){FillBehavior=FillBehavior.Stop});
     }
     internal TunnelWindow(){
-        Title="小笨笨同频 V0.55";WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="小笨笨同频 V0.56";WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=512;Height=684;
         double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Height-16)/Height,(SystemParameters.WorkArea.Width-12)/Width));
         Height*=scale;Width*=scale;MinWidth=Width*.84;MinHeight=Height*.84;
@@ -82,7 +82,7 @@ internal sealed partial class TunnelWindow:Window {
         On("CopyWake",()=>CopyWake(Clipboard.SetText));On("Copy",CopyPair);On("Plugin",Plugins);On("Upgrade",Plugins);On("Add",()=>Go("Pair"));
         On("No",Back);On("Yes",()=>{var handler=yes;Go(previous);if(handler!=null)handler();});
         On("MainAction",()=>{if(action=="pick")Go("Pair");else if(action=="settings")Go("Settings");else if(action=="start")StartSaved();});
-        PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape){if(picking!=null)CancelPick();else if(page!="Home")Back();e.Handled=true;}};
+        PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape){if(picking!=null||scrollPick!=null)CancelPick();else if(page!="Home")Back();e.Handled=true;}};
     }
     internal void Start(){
         InitVault();StartFocus();
@@ -162,7 +162,7 @@ internal sealed partial class TunnelWindow:Window {
         }else{
             if(bound)buttons.Children.Add(ActionButton("停止",()=>Detach(c.identity)));
             else {
-                var bind=ActionButton("拖动绑定",()=>GuidePick(c),true);
+                var bind=ActionButton("绑定窗口",()=>GuidePick(c),true);
                 bind.IsEnabled=c.ready;buttons.Children.Add(bind);
             }
             var more=ActionButton("···",()=>Manage(c));more.Margin=new Thickness(4,0,0,0);more.FontWeight=FontWeights.Bold;
@@ -254,7 +254,7 @@ internal sealed partial class TunnelWindow:Window {
             Text("Saved",saved?"密钥已为当前 Windows 用户加密保存。"+(requestedConnection?"更改前请先关闭同频。":"留空即可复用。"):
                 requestedConnection?"仅本次使用。更改前请先关闭同频。":"只需设置一次。连接标识与密钥都可直接粘贴。");
             id.IsEnabled=key.IsEnabled=remember.IsEnabled=Btn("Save").IsEnabled=Btn("Reset").IsEnabled=!requestedConnection&&!locked;
-            Text("Diag","小笨笨同频 0.55   /   Windows\n"+(diagnosis!=""?diagnosis:title+" · "+sub)+
+            Text("Diag","小笨笨同频 0.56   /   Windows\n"+(diagnosis!=""?diagnosis:title+" · "+sub)+
                 (proxyDiagnostic==""?"":"\n"+proxyDiagnostic));
         }
         if(page=="Pair"){

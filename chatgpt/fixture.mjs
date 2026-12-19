@@ -4,10 +4,10 @@ import {createServer} from 'node:http';
 import {randomInt, randomUUID, createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
-const port=37650, boot=randomUUID();
+const port=37651, boot=randomUUID();
 const scope=process.env.FOCUS_PROFILE;
 const dir=process.env.LOCALAPPDATA&&/^[a-f0-9]{64}$/.test(scope||'')?
-  join(process.env.LOCALAPPDATA,'LabMem','SharedFocus055',scope):null;
+  join(process.env.LOCALAPPDATA,'LabMem','SharedFocus056',scope):null;
 const file=dir&&join(dir,'cards-v3.json');
 const localKey=process.env.FOCUS_LOCAL;
 delete process.env.FOCUS_LOCAL;

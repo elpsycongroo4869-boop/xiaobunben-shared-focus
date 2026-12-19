@@ -41,7 +41,7 @@ internal static class Bridge {
     }
     static string Call(string channel, Bar value,long order,bool unbind=false){
         bool read=channel==null;
-        var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:37650/"+(read?"status":unbind?"unbind":"geometry"));
+        var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:37651/"+(read?"status":unbind?"unbind":"geometry"));
         req.Proxy=null;req.AllowAutoRedirect=false;req.Timeout=1300;req.ReadWriteTimeout=1300;
         req.Headers["X-Local"]="1";req.Headers["X-Focus-Key"]=secret;
         if(!read){
@@ -123,11 +123,11 @@ internal sealed partial class TunnelWindow {
         tick.Interval=TimeSpan.FromMilliseconds(300);tick.Tick+=(o,e)=>Pulse();tick.Start();
     }
     IntPtr WindowMessage(IntPtr w,int code,IntPtr arg,IntPtr l,ref bool handled){
-        if(code==0x312&&arg.ToInt32()==51){handled=true;SelectWindow(picking);}
+        if(code==0x312&&arg.ToInt32()==51){handled=true;if(scrollPick==null)SelectWindow(picking);}
         return IntPtr.Zero;
     }
     void EndFocus(){
-        tick.Stop();if(hot)UnregisterHotKey(handle,51);
+        ResetScrollPick();tick.Stop();if(hot)UnregisterHotKey(handle,51);
         if(active!=null)Release();
     }
     void CancelPick(){Go("Home");Inform("已取消选择。");}
@@ -147,6 +147,10 @@ internal sealed partial class TunnelWindow {
             FinishDrop(card,drop);
         };
         stack.Children.Add(drag);
+        if(card.ready&&!bindings.ContainsKey(card.identity)){
+            var scroll=ActionButton("滚动辅助绑定",()=>ArmScrollPick(card));
+            scroll.Margin=new Thickness(0,8,0,0);stack.Children.Add(scroll);
+        }
         stack.Children.Add(new TextBlock{Text="只选择你允许同步的窗口。请确认卡片编号一致。",Style=(Style)root.FindResource("Note"),Margin=new Thickness(0,16,0,0)});
     }
     void ShowWindow(){WindowState=WindowState.Normal;Show();Activate();}
@@ -198,15 +202,19 @@ internal sealed partial class TunnelWindow {
             if(ticket==selectVersion&&!closing)PickError(e is ScrollSource.Unavailable?e.Message:"未找到可用的滚动区。请指向较长的对话重试。");
         }
     }
-    async void ConfirmPick(Bridge.Card card){
+    async void ConfirmPick(Bridge.Card card,Rect? assisted=null,long until=0){
         var target=candidate;int ticket=++selectVersion;
         if(target==null||!requestedConnection||Find(card.identity)==null){
             PickError("窗口、标签或配对已变化，请重新选择。");return;
         }
         // The picker may briefly be foreground; verify the selected TabItem in the original HWND.
-        bool same=await Task.Run(()=>target.CanUse(false));
+        bool same=false;
+        try{same=await Task.Run(()=>assisted.HasValue?target.PreviewStillAt(assisted.Value):target.CanUse(false));}catch{}
         if(ticket!=selectVersion||closing||shutting)return;
+        var fg=ScrollSource.GetForegroundWindow();
         if(!same||!requestedConnection||Find(card.identity)==null||
+           assisted.HasValue&&(clock.ElapsedMilliseconds>=until||!Find(card.identity).ready||
+               (fg!=handle&&fg!=target.Target)||bindings.ContainsKey(card.identity))||
            bindings.Values.Any(b=>b.source.SameWindow(target)&&
               (b.source.IsTab!=target.IsTab||b.source.SameScope(target)&&b.identity!=card.identity))){
             PickError("窗口、标签或配对已变化，请重新选择。");return;
@@ -239,6 +247,7 @@ internal sealed partial class TunnelWindow {
     }
     void SwitchTo(Binding b){if(active!=b){Release();active=b;queryAt=0;nextRender=0;}}
     void Unlink(){
+        if(scrollPick!=null)CancelPick();
         ++connectionVersion;++selectVersion;if(picking!=null||candidate!=null)CancelPick();Release();online=false;status=null;missingSince=0;queryAt=0;
     }
     void DisconnectFocus(){
@@ -354,6 +363,7 @@ internal sealed partial class TunnelWindow {
         long now=clock.ElapsedMilliseconds;
         if(retryAt!=0&&requestedConnection&&child==null&&now>=retryAt){retryAt=0;Begin();return;}
         TryCompleteDrop();
+        ObserveScrollPick(now);
         if(bindings.Count!=0)FollowForeground(now);
         int ms=active!=null||picking!=null?150:bindings.Count>0?250:500;
         if(tick.Interval.TotalMilliseconds!=ms)tick.Interval=TimeSpan.FromMilliseconds(ms);

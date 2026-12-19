@@ -5,7 +5,7 @@ using System.Text;
 using System.Windows.Controls;
 
 internal sealed partial class TunnelWindow {
-    static readonly string Vault=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LabMem","SharedFocus055","runtime-v55.dpapi");
+    static readonly string Vault=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LabMem","SharedFocus056","runtime-v56.dpapi");
     static byte[] Seal(string value){
         var data=Encoding.UTF8.GetBytes(value);
         try{return ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser);}

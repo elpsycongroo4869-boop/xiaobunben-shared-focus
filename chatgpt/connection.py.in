@@ -22,7 +22,7 @@ def _find_node():
 NODE = _find_node()
 DIST = HERE.parent / "package/dist"
 _local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")
-RUN_DIR = Path(_local_app) / "LabMem/SharedFocus055/run"
+RUN_DIR = Path(_local_app) / "LabMem/SharedFocus056/run"
 try:
     RUN_DIR.mkdir(parents=True, exist_ok=True)
 except OSError:

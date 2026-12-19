@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
 echo ============================================================
-echo   小笨笨同频（ChatGPT 网页版 V0.55）环境一键体检
+echo   小笨笨同频（ChatGPT 网页版 V0.56）环境一键体检
 echo ============================================================
 echo.
 powershell -NoLogo -NoProfile -Command ^

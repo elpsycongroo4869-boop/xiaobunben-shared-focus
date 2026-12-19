@@ -18,7 +18,7 @@
 - **你在用 Google Antigravity（反重力桌面端 · Windows）**
   👉 **[点击下载：小笨笨同频 Antigravity 版](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-antigravity-v0.1.zip)**（零配置，最省心，推荐！）
 - **你在用 网页版 ChatGPT（Chrome / Edge · Windows）**
-  👉 **[点击下载：小笨笨同频 ChatGPT 网页版（V0.55）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-chatgpt-v0.55.zip)**
+  👉 **[点击下载：小笨笨同频 ChatGPT 网页版（V0.56）](https://github.com/elpsycongroo4869-boop/xiaobunben-shared-focus/releases/latest/download/xiaobunben-shared-focus-chatgpt-v0.56.zip)**
   *（注：ChatGPT 网页版需要你已具备 OpenAI Tunnel 凭据与官方客户端权限；若没有，建议优先体验上面的 Antigravity 版。）*
 - **你在用 Windows 桌面 Codex（试用版）**
   👉 **[点击查看：Codex 试用版说明](./codex/README.md)**（目前为手动单次授权的实验版本，独立于上面两个下载包）
@@ -53,7 +53,7 @@ AI 会看懂里面的一切并手把手带你完成（如果是本机 AI，它�
 
 Codex 试用版是手动指定阅读区、单次发送；下表比较已发行的两种自动同步版本：
 
-| 对比项 | `antigravity/`（小笨笨同频 · 反重力版） | `chatgpt/`（小笨笨同频 · ChatGPT 网页版 · V0.55） |
+| 对比项 | `antigravity/`（小笨笨同频 · 反重力版） | `chatgpt/`（小笨笨同频 · ChatGPT 网页版 · V0.56） |
 |---|---|---|
 | **适用人群** | 使用 **Google Antigravity 桌面端（Windows）** 的用户 | 使用 **网页版 ChatGPT（Chrome / Edge，Windows）** 的用户 |
 | **工作原理** | Antigravity 原生 `PreInvocation` 本地钩子 + Windows UIA | 独立 WPF 桌面端 + 本地 MCP Server + OpenAI Tunnel + ChatGPT MCP App 卡片 |
@@ -77,7 +77,7 @@ xiaobunben-shared-focus/
 ├── LICENSE                   # MIT 开源许可证（自研代码部分）
 ├── THIRD_PARTY_NOTICES.md    # 第三方组件与上游许可证声明
 ├── antigravity/              # Antigravity（反重力）桌面端版本（零依赖 + 请AI帮我安装.md）
-├── chatgpt/                  # ChatGPT 网页版版本（V0.55 + 请AI帮我安装.md）
+├── chatgpt/                  # ChatGPT 网页版版本（V0.56 + 请AI帮我安装.md）
 └── codex/                    # Windows 本地发送钩子（试用）
 ```
 

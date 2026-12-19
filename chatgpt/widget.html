@@ -15,7 +15,7 @@ button:hover{filter:brightness(1.10)} input:focus-visible,button:focus-visible{o
 <form hidden><input type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="粘贴 8 位配对码" aria-label="配对码"><button>配对</button></form>
 <script type="module">
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
-const app=new App({name:"Shared Focus",version:"0.55.0"},{});
+const app=new App({name:"Shared Focus",version:"0.56.0"},{});
 const form=document.querySelector("form"),field=document.querySelector("input");
 const display=t=>document.querySelector('#result').textContent=t;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -145,7 +145,7 @@ async function run(c,pair){
             seen=d.seq;receipt=boot+':ok';
           }catch{seen=d.seq;receipt=boot+':error';throw Error()}
         }
-        display((live?'阅读位置已提交 · 请以电脑端状态为准':'已配对。首次绑定请指向聊天区按 Ctrl + Alt + F9，选择本编号。')+
+        display((live?'阅读位置已提交 · 请以电脑端状态为准':'已配对 · 当前未提交阅读位置；绑定状态请看电脑端。')+
           (c.saved&&d.persistent?'':' · 仅本次连接'));
         failures=0;await wait(350);
       }catch{
